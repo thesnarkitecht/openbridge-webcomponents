@@ -4,111 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compute Fleet</title>
-<meta name="claude:search" content="A live operations dashboard for a home lab or small studio fleet of Apple machines (Mac Studio, Mac mini, MacBook Pro) built from OpenBridge web components. Pick a machine to see its CPU and GPU gauges, unified memory split, load history, and the Docker containers and virtual machines running on it. Glass panels float over a deep gradient; values are simulated. Resembles a Proxmox, Portainer or Grafana fleet view.">
+<meta name="claude:search" content="A live operations dashboard for a small fleet of Apple machines (Mac Studio, Mac mini, MacBook Pro), built entirely from OpenBridge web components: machine cards, a selected-machine panel with CPU and GPU gauges, a memory donut and readout list, a load history graph, and tabbed tables of Docker containers and virtual machines. Values are simulated; switch day, dusk and night palettes. Resembles a Proxmox or Portainer fleet view.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/dist/openbridge.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
 <style>
 /*
-VOICE: an operator's wall screen; calm, legible, quietly expensive.
-IDEA: machines on a lit desk at night, each panel a sheet of frosted glass over coloured light.
-PICTURE: the fleet grid itself; tiles glow by load, the selected one opens its workloads.
-COLOUR and TYPE: indigo to teal field with one warm accent for trouble; OpenBridge dusk/day/night tokens inside; Noto Sans.
-LAYOUT: summary header, fleet grid left, selected machine right, containers and VMs below.
+VOICE: an OpenBridge operator screen; every surface and colour comes from the library.
+IDEA: a fleet console that reads like the system's own conning displays.
+PICTURE: the machine cards and the selected machine's instruments.
+COLOUR and TYPE: OpenBridge day, dusk and night tokens only; Noto Sans, the system's face.
+LAYOUT: summary header, machines left, selected machine right, workloads below.
 */
-:root{--field-a:#1b1f4b;--field-b:#0c3b4a;--field-c:#3a1d55;--glow-a:#5b7cff;--glow-b:#21c7b7;--glow-c:#b65cff;--glass:rgba(22,26,48,.52);--glass-hi:rgba(255,255,255,.10);--line:rgba(255,255,255,.14);--ink:#eef1ff;--muted:#b6bddc;--hot:#ff9b5c;color-scheme:dark}
-:root[data-obc-theme=day]{--field-a:#dfe6ff;--field-b:#d4f3ef;--field-c:#efe0ff;--glow-a:#7f9bff;--glow-b:#3fd6c4;--glow-c:#c693ff;--glass:rgba(255,255,255,.58);--glass-hi:rgba(255,255,255,.7);--line:rgba(30,40,90,.14);--ink:#141a36;--muted:#4a5276;--hot:#c4521b;color-scheme:light}
-:root[data-obc-theme=night]{--field-a:#120c08;--field-b:#0d0a07;--field-c:#1a0f08;--glow-a:#6a3a18;--glow-b:#3a2410;--glow-c:#4a2a14;--glass:rgba(20,12,6,.6);--glass-hi:rgba(255,170,110,.08);--line:rgba(255,170,110,.16);--ink:#f2b98c;--muted:#c48a60;--hot:#ff8a4a}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--field-a)}
-body{margin:0;min-height:100vh;font:16px/1.5 'Noto Sans',system-ui,sans-serif;color:var(--ink);overflow-x:clip}
-/* fixed layer: background-attachment:fixed is ignored on iOS and tiles on long pages */
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:
-    radial-gradient(60vw 50vh at 8% 12%,color-mix(in srgb,var(--glow-a) 55%,transparent),transparent 70%),
-    radial-gradient(55vw 55vh at 95% 30%,color-mix(in srgb,var(--glow-b) 45%,transparent),transparent 70%),
-    radial-gradient(70vw 60vh at 50% 105%,color-mix(in srgb,var(--glow-c) 45%,transparent),transparent 70%),
-    linear-gradient(160deg,var(--field-a),var(--field-b) 55%,var(--field-c))}
-::selection{background:color-mix(in srgb,var(--glow-b) 45%,transparent);color:var(--ink)}
-*{scrollbar-color:color-mix(in srgb,var(--ink) 30%,transparent) transparent}
-:focus-visible{outline:2px solid var(--glow-b);outline-offset:3px}
+body{margin:0;min-height:100vh;font:16px/1.5 'Noto Sans',system-ui,sans-serif;background:var(--container-backdrop-color);color:var(--element-active-color);overflow-x:clip}
+::selection{background:var(--instrument-enhanced-secondary-color);color:var(--container-background-color)}
 #wait{padding:24px}
-.app{max-width:1320px;margin:clamp(12px,3vw,40px) auto;border-radius:28px;overflow:hidden;background:color-mix(in srgb,var(--glass) 45%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--glass-hi),0 40px 120px -40px rgba(0,0,0,.7)}
-@media(max-width:600px){.app{margin:0;border-radius:0;border:0}}
-main{padding:clamp(16px,3vw,36px) clamp(12px,3vw,36px) 32px}
-/* floating: two-layer shadow gives a contact shadow plus a soft lift off the frame */
-.float{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:20px;box-shadow:inset 0 1px 0 var(--glass-hi),0 2px 6px -2px rgba(0,0,0,.35),0 28px 50px -26px rgba(0,0,0,.7)}
-.rise{animation:rise .9s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i,0) * 70ms)}
-@keyframes rise{from{transform:translateY(18px) scale(.985);filter:blur(6px)}}
-.card{padding:16px}
-.card h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--muted)}
-.side{display:grid;gap:14px;position:sticky;top:16px}
-.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.sec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 12px}
-.sec h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
-.sec small{font-size:13px;color:var(--muted)}
-/* glass: blur lets the coloured field read through so panels share one light source */
-.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:18px;box-shadow:inset 0 1px 0 var(--glass-hi),0 18px 40px -24px rgba(0,0,0,.6)}
-.head{display:flex;flex-wrap:wrap;align-items:end;gap:16px 24px;margin-bottom:22px}
-.head h1{font-size:clamp(26px,3.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance;max-width:28ch}
-.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0;list-style:none;color:var(--muted);font-size:15px}
-.facts b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+main{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,32px) clamp(12px,3vw,32px) 32px}
+.head{display:flex;flex-wrap:wrap;align-items:end;gap:16px 24px;margin-bottom:24px}
+.head h1{font-size:clamp(26px,3.2vw,40px);line-height:1.08;margin:0;font-weight:700;text-wrap:balance;max-width:28ch}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0;list-style:none;color:var(--element-neutral-color);font-size:15px}
+.facts b{color:var(--element-active-color);font-weight:600;font-variant-numeric:tabular-nums}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
-.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;align-items:start}
-.panel{padding:18px}
-.panel h2{margin:0 0 14px;font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.panel h2 small{font-size:13px;font-weight:400;color:var(--muted)}
-.group{margin-top:22px}.group:first-of-type{margin-top:0}
-.group h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--muted)}
-.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
-.m{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:8px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 var(--glass-hi),0 2px 6px -2px rgba(0,0,0,.35),0 24px 44px -26px rgba(0,0,0,.7);transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;position:relative;overflow:hidden}
-.m::before{content:"";position:absolute;inset:auto -20% -60% -20%;height:90%;background:radial-gradient(closest-side,var(--tint),transparent);opacity:var(--o);pointer-events:none;transition:opacity .6s}
-.m:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
-.m[aria-pressed=true]{border-color:var(--glow-b);background:color-mix(in srgb,var(--glow-b) 14%,var(--glass))}
-.m:focus-visible{outline:2px solid var(--glow-b);outline-offset:2px}
-.m .t{display:flex;justify-content:space-between;align-items:center;gap:6px;position:relative}
-.m .n{font-weight:600;font-size:15px}
-.m .s{font-size:13px;color:var(--muted);position:relative}
-.m .bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden;position:relative}
-.m .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--glow-b),var(--glow-a));transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.m .bar i.hot{background:linear-gradient(90deg,var(--hot),color-mix(in srgb,var(--hot) 60%,var(--glow-c)))}
-.m .wl{display:flex;gap:10px;white-space:nowrap;font-size:13px;color:var(--muted);position:relative;font-variant-numeric:tabular-nums}
-.m .wl svg{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
-.m.off{opacity:.55}
-.spec{color:var(--muted);font-size:14px}
-.sq{position:relative;height:170px}
+.layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;align-items:start}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 12px}
+.sec h2{margin:0;font-size:20px;font-weight:600}
+.sec small{font-size:14px;color:var(--element-neutral-color)}
+.pad .sec{flex-wrap:wrap;align-items:center}
+@media(max-width:600px){.pad .sec obc-tab-row{flex:1 1 100%;overflow-x:auto}}
+.group+.group{margin-top:20px}
+.group h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--element-neutral-color)}
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
+/* selection ring uses the palette's focus token so it reads in all three palettes */
+.fleet obc-elevated-card[data-sel]{outline:2px solid var(--border-focus-color);outline-offset:2px;border-radius:8px}
+.side{display:grid;gap:16px}
+obc-card{display:block}
+/* obc-card centres its content and adds no padding; this block takes the full width */
+.pad{width:100%;padding:0 16px 16px}
+.spec{margin:0;color:var(--element-neutral-color);font-size:14px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sq{position:relative;height:180px}
 .sq>*{position:absolute;inset:0;width:100%;height:100%}
 .mem{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;align-items:center}
 .memwrap{position:relative;height:180px;overflow:hidden}
 .memwrap>*{position:absolute;inset:0}
-.key{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:var(--muted)}
-.key b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.key li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:6px}
-.scroll{overflow-x:auto}
-.scroll obc-table{min-width:640px;display:block}
-@media(max-width:420px){.mem{grid-template-columns:minmax(0,1fr)}.memwrap{max-width:220px;margin:auto;width:100%}}
 .hist{position:relative;height:150px;overflow:hidden}
 .hist obc-area-graph{position:absolute;inset:0;display:block}
-.work{margin-top:18px}
-.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-.tab{all:unset;cursor:pointer;padding:8px 16px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:15px;font-weight:600}
-.tab[aria-selected=true]{color:var(--ink);background:color-mix(in srgb,var(--glow-a) 22%,transparent);border-color:color-mix(in srgb,var(--glow-a) 60%,transparent)}
-.tab:focus-visible{outline:2px solid var(--glow-b);outline-offset:2px}
-.tab .c{font-variant-numeric:tabular-nums;font-weight:400}
-.empty{padding:28px;text-align:center;color:var(--muted)}
-obc-table{--container-background-color:transparent}
-.note{font-size:13px;color:var(--muted);margin-top:20px}
-@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static}}
-@media(prefers-reduced-motion:reduce){.m,.m::before,.m .bar i{transition:none}.rise{animation:none}}
+.work{margin-top:20px}
+.scroll{overflow-x:auto}
+.scroll obc-table{min-width:680px;display:block}
+.empty{padding:24px;text-align:center;color:var(--element-neutral-color)}
+.note{font-size:13px;color:var(--element-neutral-color);margin-top:20px}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){.mem{grid-template-columns:minmax(0,1fr)}.memwrap{max-width:200px;width:100%;margin:auto}}
 </style>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/bundle/openbridge-webcomponents.bundle.js"></script>
 </head>
 <body class="obc-component-size-regular">
 <div id="wait">Loading OpenBridge components…</div>
-<div class="app">
 <obc-top-bar id="bar" apptitle="Fleet" pagename="Studio rack" showdimmingbutton></obc-top-bar>
 <main>
   <div class="head">
     <div>
-      <h1 id="title">10 machines, 2,140 tokens/s, one node running hot</h1>
+      <h1 id="title">9 of 10 machines up</h1>
       <ul class="facts" id="facts"></ul>
     </div>
     <div class="ctl" role="group" aria-label="Palette">
@@ -120,41 +77,53 @@ obc-table{--container-background-color:transparent}
   </div>
 
   <div class="layout">
-    <section aria-labelledby="fleet-h" class="rise">
+    <section aria-labelledby="fleet-h">
       <div class="sec"><h2 id="fleet-h">Machines</h2><small>Select one to see its workloads</small></div>
       <div id="fleet"></div>
     </section>
 
-    <aside class="side" aria-live="polite" aria-labelledby="sel-name">
-      <div class="float card rise" style="--i:1">
-        <div class="sec" style="margin-bottom:4px"><h2 id="sel-name">studio-01</h2><obc-status-indicator id="sel-state" status="running">Online</obc-status-indicator></div>
-        <p class="spec" id="sel-spec" style="margin:0"></p>
-      </div>
-      <div class="duo">
-        <div class="float card rise" style="--i:2"><div class="sq"><obc-gauge-radial id="g-cpu" hasreadout label="CPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div></div>
-        <div class="float card rise" style="--i:3"><div class="sq"><obc-gauge-radial id="g-gpu" hasreadout label="GPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div></div>
-      </div>
-      <div class="float card rise" style="--i:4"><h3>Unified memory</h3><div class="mem"><div class="memwrap"><obc-donut-chart id="mem" centerreadoutlabel="In use" centerreadoutunit="GB"></obc-donut-chart></div><ul class="key" id="key" aria-label="Unified memory"></ul></div></div>
-      <div class="float card rise" style="--i:5"><h3>GPU load, last 48 seconds</h3><div class="hist"><obc-area-graph id="hist" showgrid showgridy></obc-area-graph></div></div>
+    <aside class="side" aria-labelledby="sel-name">
+      <obc-card>
+        <div slot="title" id="sel-name">studio-01</div>
+        <div class="pad"><obc-status-indicator id="sel-state" status="running">Online</obc-status-indicator>
+        <p class="spec" id="sel-spec" style="margin-top:6px"></p></div>
+      </obc-card>
+      <obc-card>
+        <div slot="title">Load</div>
+        <div class="duo pad">
+          <div class="sq"><obc-gauge-radial id="g-cpu" hasreadout label="CPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div>
+          <div class="sq"><obc-gauge-radial id="g-gpu" hasreadout label="GPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div>
+        </div>
+      </obc-card>
+      <obc-card>
+        <div slot="title">Unified memory</div>
+        <div class="mem pad">
+          <div class="memwrap"><obc-donut-chart id="mem" centerreadoutlabel="In use" centerreadoutunit="GB"></obc-donut-chart></div>
+          <obc-readout-list>
+            <obc-readout-list-item id="k-ctr" label="Containers" unit="GB"></obc-readout-list-item>
+            <obc-readout-list-item id="k-vm" label="VMs" unit="GB"></obc-readout-list-item>
+            <obc-readout-list-item id="k-sys" label="System" unit="GB"></obc-readout-list-item>
+            <obc-readout-list-item id="k-free" label="Free" unit="GB"></obc-readout-list-item>
+          </obc-readout-list>
+        </div>
+      </obc-card>
+      <obc-card>
+        <div slot="title">GPU load, last 48 seconds</div>
+        <div class="pad"><div class="hist"><obc-area-graph id="hist" showgrid showgridy></obc-area-graph></div></div>
+      </obc-card>
     </aside>
   </div>
 
-  <section class="float card work rise" style="--i:6;padding:18px" aria-labelledby="work-title">
-    <div class="sec"><h2 id="work-title">Workloads on studio-01</h2><obc-button id="show-all" variant="flat">Show whole fleet</obc-button></div>
-    <div class="tabs" role="tablist" aria-label="Workload type">
-      <button class="tab" role="tab" id="t-ctr" aria-selected="true" aria-controls="tbl">Docker containers <span class="c" id="n-ctr"></span></button>
-      <button class="tab" role="tab" id="t-vm" aria-selected="false" aria-controls="tbl">Virtual machines <span class="c" id="n-vm"></span></button>
+  <obc-card class="work">
+    <div slot="title" id="work-title">Workloads on studio-01</div>
+    <div class="pad">
+    <div class="sec"><obc-tab-row id="tabs" label="Workload type" hug show-subtitle></obc-tab-row><obc-button id="show-all" variant="flat">Show whole fleet</obc-button></div>
+    <div class="scroll"><obc-table id="table" aria-label="Workloads" rowdivider></obc-table></div>
+    <p class="empty" id="empty" hidden></p>
     </div>
-    <div id="tbl" role="tabpanel" aria-labelledby="t-ctr"><div class="scroll"><obc-table id="table" aria-label="Workloads" rowdivider></obc-table></div><p class="empty" id="empty" hidden></p></div>
-  </section>
+  </obc-card>
   <p class="note">All machines, workloads and figures are simulated sample data.</p>
 </main>
-</div>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-box" viewBox="0 0 16 16"><path d="M2 5l6-3 6 3v6l-6 3-6-3z M2 5l6 3 6-3 M8 8v6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
-  <symbol id="i-vm" viewBox="0 0 16 16"><rect x="1.7" y="2.7" width="12.6" height="8.6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 14h5M8 11.3V14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-</svg>
 
 <script type="module">
 {
@@ -163,16 +132,16 @@ obc-table{--container-background-color:transparent}
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pals = ['day', 'dusk', 'night'];
   const setPal = p => { root.dataset.obcTheme = p; for (const b of document.querySelectorAll('[data-p]')) b.variant = b.dataset.p === p ? 'raised' : 'normal'; };
-  setPal(root.dataset.theme === 'light' ? 'day' : 'dusk');
+  setPal(root.dataset.theme === 'light' ? 'day' : root.dataset.theme === 'dark' ? 'night' : 'dusk');
   for (const b of document.querySelectorAll('[data-p]')) b.addEventListener('click', () => setPal(b.dataset.p));
   $('bar').addEventListener('dimming-button-clicked', () => setPal(pals[(pals.indexOf(root.dataset.obcTheme) + 1) % 3]));
 
-  const M = (id, kind, chip, cores, gpu, ram, role, load) => ({ id, kind, chip, cores, gpu, ram, role, cpu: load * .6, gpuLoad: load, temp: 55 + load * .2, state: 'online', hist: Array.from({ length: 40 }, (_, i) => load + Math.sin(i / 5) * 8) });
+  const M = (id, kind, chip, cores, gpu, ram, role, load) => ({ id, kind, chip, cores, gpu, ram, role, cpu: load * .6, gpuLoad: load, temp: 55 + load * .2, state: 'online', base: load, hist: Array.from({ length: 40 }, (_, i) => load + Math.sin(i / 5) * 8) });
   const machines = [
     M('studio-01', 'Mac Studio', 'M3 Ultra', 32, 80, 512, 'Inference, Llama 3.1 405B shard', 84),
     M('studio-02', 'Mac Studio', 'M3 Ultra', 32, 80, 512, 'Inference, Llama 3.1 405B shard', 81),
     M('studio-03', 'Mac Studio', 'M3 Ultra', 32, 80, 512, 'Inference, Qwen 2.5 72B', 73),
-    M('studio-04', 'Mac Studio', 'M3 Ultra', 32, 80, 512, 'Fine-tuning, LoRA jobs', 92),
+    M('studio-04', 'Mac Studio', 'M3 Ultra', 32, 80, 512, 'Fine-tuning, LoRA jobs', 88),
     M('studio-05', 'Mac Studio', 'M2 Ultra', 24, 76, 192, 'Embeddings and rerank', 46),
     M('studio-06', 'Mac Studio', 'M2 Ultra', 24, 76, 192, 'Image generation', 63),
     M('mini-01', 'Mac mini', 'M4 Pro', 14, 20, 64, 'Container host', 38),
@@ -201,44 +170,50 @@ obc-table{--container-background-color:transparent}
   ];
 
   let sel = 'studio-01', all = false, tab = 'ctr', t = 0;
-  const hot = m => m.temp > 88 || m.gpuLoad > 95;
-  const tps = () => Math.round(machines.filter(m => m.kind === 'Mac Studio').reduce((a, m) => a + m.gpuLoad, 0) * 4.6);
+  const hot = m => m.state === 'online' && (m.temp > 88 || m.gpuLoad > 95);
+  const tps = () => Math.round(machines.filter(m => m.kind === 'Mac Studio' && m.state === 'online').reduce((a, m) => a + m.gpuLoad, 0) * 4.6);
 
-  const tile = m => {
-    const nc = containers.filter(c => c.host === m.id).length, nv = vms.filter(v => v.host === m.id).length;
-    const off = m.state === 'offline', h = hot(m);
-    return `<button class="m${off ? ' off' : ''}" data-id="${esc(m.id)}" aria-pressed="${m.id === sel && !all}" style="--tint:${h ? 'var(--hot)' : 'var(--glow-b)'};--o:${off ? 0 : (0.15 + m.gpuLoad / 160).toFixed(2)}">
-      <span class="t"><span class="n">${esc(m.id)}</span><obc-status-indicator status="${off ? 'inactive' : h ? 'caution' : 'running'}"></obc-status-indicator></span>
-      <span class="s">${esc(m.chip)} · ${m.ram} GB</span>
-      <span class="bar" aria-label="GPU load ${Math.round(m.gpuLoad)}%"><i class="${h ? 'hot' : ''}" style="width:${off ? 0 : Math.round(m.gpuLoad)}%"></i></span>
-      <span class="wl"><span title="Containers"><svg aria-label="Containers"><use href="#i-box"/></svg>${nc}</span><span title="VMs"><svg aria-label="VMs"><use href="#i-vm"/></svg>${nv}</span><span style="margin-left:auto">${off ? 'Offline' : Math.round(m.gpuLoad) + '%'}</span></span>
-    </button>`;
+  // Cards are built once and updated in place, so keyboard focus survives each live update.
+  const cards = {};
+  $('fleet').innerHTML = [...new Set(machines.map(m => m.kind))].map(k => `<div class="group"><h3>${esc(k)}</h3><div class="fleet">${machines.filter(m => m.kind === k).map(m => `
+    <obc-elevated-card data-id="${esc(m.id)}" size="double-line" hasleadingicon hasstatus>
+      ${m.kind === 'MacBook Pro' ? '<obi-computer-pc slot="leading-icon"></obi-computer-pc>' : '<obi-computer-server slot="leading-icon"></obi-computer-server>'}
+      <div slot="label">${esc(m.id)}</div>
+      <div slot="description"></div>
+      <obc-status-indicator slot="status"></obc-status-indicator>
+    </obc-elevated-card>`).join('')}</div></div>`).join('');
+  for (const el of document.querySelectorAll('#fleet obc-elevated-card')) {
+    cards[el.dataset.id] = el;
+    el.addEventListener('click', () => { sel = el.dataset.id; all = false; renderAll(); });
+  }
+  const updateCards = () => {
+    for (const m of machines) {
+      const el = cards[m.id], off = m.state === 'offline';
+      el.querySelector('[slot=description]').textContent = `${m.chip} · ${m.ram} GB`;
+      const st = el.querySelector('[slot=status]');
+      st.status = off ? 'inactive' : hot(m) ? 'caution' : 'running';
+      st.textContent = off ? 'Offline' : Math.round(m.gpuLoad) + '%';
+      el.toggleAttribute('data-sel', m.id === sel && !all);
+      el.setAttribute('aria-label', `${m.id}, ${off ? 'offline' : Math.round(m.gpuLoad) + '% GPU'}${m.id === sel && !all ? ', selected' : ''}`);
+    }
   };
-  const renderFleet = () => {
-    const kinds = [...new Set(machines.map(m => m.kind))];
-    $('fleet').innerHTML = kinds.map(k => `<div class="group"><h3>${esc(k)}</h3><div class="fleet">${machines.filter(m => m.kind === k).map(tile).join('')}</div></div>`).join('');
-  };
-  $('fleet').addEventListener('click', e => { const b = e.target.closest('.m'); if (!b) return; sel = b.dataset.id; all = false; renderAll(); });
+
   $('show-all').addEventListener('click', () => { all = true; renderAll(); });
-  for (const [id, key] of [['t-ctr', 'ctr'], ['t-vm', 'vm']]) $(id).addEventListener('click', () => { tab = key; renderWork(); });
-  document.querySelector('.tabs').addEventListener('keydown', e => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    tab = tab === 'ctr' ? 'vm' : 'ctr'; renderWork(); $(tab === 'ctr' ? 't-ctr' : 't-vm').focus();
-  });
+  $('tabs').addEventListener('tab-selected', e => { tab = e.detail.id; renderWork(); });
 
   const renderDetail = () => {
     const m = machines.find(x => x.id === sel), off = m.state === 'offline';
-    const cMem = containers.filter(c => c.host === m.id && c.status !== 'exited').reduce((a, c) => a + c.mem, 0);
+    const cMem = Math.round(containers.filter(c => c.host === m.id && c.status !== 'exited').reduce((a, c) => a + c.mem, 0));
     const vMem = vms.filter(v => v.host === m.id && v.state === 'running').reduce((a, v) => a + v.mem, 0);
-    const sys = off ? 0 : 14;
+    const sys = off ? 0 : 14, free = Math.max(0, m.ram - cMem - vMem - sys);
     $('sel-name').textContent = m.id;
     $('sel-state').status = off ? 'inactive' : hot(m) ? 'caution' : 'running';
     $('sel-state').textContent = off ? 'Offline' : hot(m) ? 'Running hot' : 'Online';
-    $('sel-spec').textContent = `${m.kind}, ${m.chip}, ${m.cores}-core CPU, ${m.gpu}-core GPU, ${m.ram} GB. ${m.role}.`;
+    $('sel-spec').textContent = `${m.kind}, ${m.chip}, ${m.cores}-core CPU, ${m.gpu}-core GPU, ${m.ram} GB unified memory. ${m.role}.`;
     Object.assign($('g-cpu'), { value: off ? 0 : Math.round(m.cpu), minValue: 0, maxValue: 100 });
     Object.assign($('g-gpu'), { value: off ? 0 : Math.round(m.gpuLoad), minValue: 0, maxValue: 100, priority: hot(m) ? 'enhanced' : 'regular' });
-    $('key').innerHTML = [['Containers', Math.round(cMem)], ['VMs', vMem], ['System', sys], ['Free', Math.max(0, m.ram - Math.round(cMem) - vMem - sys)]].map(([l, v]) => `<li>${l} <b>${v} GB</b></li>`).join('');
-    Object.assign($('mem'), { fixedHeight: 200, max: m.ram, data: [{ label: 'Containers', value: Math.round(cMem) }, { label: 'VMs', value: vMem }, { label: 'System', value: sys }].filter(d => d.value > 0) });
+    Object.assign($('mem'), { fixedHeight: 180, max: m.ram, data: [{ label: 'Containers', value: cMem }, { label: 'VMs', value: vMem }, { label: 'System', value: sys }].filter(d => d.value > 0) });
+    $('k-ctr').value = cMem; $('k-vm').value = vMem; $('k-sys').value = sys; $('k-free').value = free;
     $('hist').data = m.hist.map(v => ({ label: '', value: Math.round(v) }));
   };
 
@@ -248,13 +223,11 @@ obc-table{--container-background-color:transparent}
     const cs = containers.filter(onHost), vs = vms.filter(onHost);
     $('work-title').textContent = all ? 'Workloads across the fleet' : 'Workloads on ' + sel;
     $('show-all').hidden = all;
-    $('n-ctr').textContent = cs.length; $('n-vm').textContent = vs.length;
-    $('t-ctr').setAttribute('aria-selected', tab === 'ctr'); $('t-vm').setAttribute('aria-selected', tab === 'vm');
-    $('t-ctr').tabIndex = tab === 'ctr' ? 0 : -1; $('t-vm').tabIndex = tab === 'vm' ? 0 : -1;
-    $('tbl').setAttribute('aria-labelledby', tab === 'ctr' ? 't-ctr' : 't-vm');
+    $('tabs').tabs = [{ id: 'ctr', title: 'Docker containers', subtitle: cs.length + ' on ' + (all ? 'fleet' : sel), showSubtitle: true, hasLeadingIcon: false }, { id: 'vm', title: 'Virtual machines', subtitle: vs.length + ' on ' + (all ? 'fleet' : sel), showSubtitle: true, hasLeadingIcon: false }];
+    $('tabs').selectedTabId = tab;
     const rows = tab === 'ctr' ? cs : vs;
-    $('table').hidden = !rows.length; $('empty').hidden = !!rows.length;
-    $('empty').textContent = tab === 'ctr' ? `No containers on ${sel}. Docker is installed but idle.` : `No virtual machines on ${sel}.`;
+    $('table').parentElement.hidden = !rows.length; $('empty').hidden = !!rows.length;
+    $('empty').textContent = tab === 'ctr' ? `No containers on ${sel}.` : `No virtual machines on ${sel}.`;
     if (tab === 'ctr') {
       $('table').columns = [{ key: 'name', label: 'Container' }, { key: 'image', label: 'Image' }, { key: 'host', label: 'Host' }, { key: 'status', label: 'Status' }, { key: 'cpu', label: 'CPU' }, { key: 'mem', label: 'Memory' }, { key: 'up', label: 'Uptime' }];
       $('table').data = cs.map((c, i) => ({ id: 'c' + i + c.host, name: { type: 'regular', text: c.name }, image: { type: 'regular', text: c.image }, host: { type: 'regular', text: c.host },
@@ -279,14 +252,14 @@ obc-table{--container-background-color:transparent}
       .map(([v, l]) => `<li><b>${esc(v)}</b> ${esc(l)}</li>`).join('');
   };
 
-  const renderAll = () => { renderHead(); renderFleet(); renderDetail(); renderWork(); };
+  const renderAll = () => { renderHead(); updateCards(); renderDetail(); renderWork(); };
 
   const tick = () => {
     if (!$('live').checked) return;
     t += 1;
     for (const m of machines) {
       if (m.state === 'offline') continue;
-      const target = m.id === 'studio-04' && t % 40 > 22 ? 98 : m.hist[0];
+      const target = m.id === 'studio-04' && t % 40 > 22 ? 98 : m.base;
       m.gpuLoad = Math.max(3, Math.min(100, m.gpuLoad + (Math.random() - .5) * 7 + (target - m.gpuLoad) * .08));
       m.cpu = Math.max(2, Math.min(100, m.gpuLoad * .55 + (Math.random() - .5) * 10));
       m.temp += ((52 + m.gpuLoad * .38) - m.temp) * .3;
@@ -294,7 +267,7 @@ obc-table{--container-background-color:transparent}
     }
     for (const c of containers) if (c.status === 'running') c.cpu = Math.max(1, Math.min(100, c.cpu + (Math.random() - .5) * 10));
     if (t % 15 === 0) { const tr = containers.find(c => c.name === 'trainer'); tr.status = tr.status === 'running' ? 'restarting' : 'running'; }
-    renderHead(); renderFleet(); renderDetail();
+    renderHead(); updateCards(); renderDetail();
     if (t % 3 === 0) renderWork();
   };
 
