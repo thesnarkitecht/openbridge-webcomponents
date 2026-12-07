@@ -31,11 +31,24 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
 *{scrollbar-color:color-mix(in srgb,var(--ink) 30%,transparent) transparent}
 :focus-visible{outline:2px solid var(--glow-b);outline-offset:3px}
 #wait{padding:24px}
-main{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,12px) 40px}
+.app{max-width:1320px;margin:clamp(12px,3vw,40px) auto;border-radius:28px;overflow:hidden;background:color-mix(in srgb,var(--glass) 45%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--glass-hi),0 40px 120px -40px rgba(0,0,0,.7)}
+@media(max-width:600px){.app{margin:0;border-radius:0;border:0}}
+main{padding:clamp(16px,3vw,36px) clamp(12px,3vw,36px) 32px}
+/* floating: two-layer shadow gives a contact shadow plus a soft lift off the frame */
+.float{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:20px;box-shadow:inset 0 1px 0 var(--glass-hi),0 2px 6px -2px rgba(0,0,0,.35),0 28px 50px -26px rgba(0,0,0,.7)}
+.rise{animation:rise .9s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i,0) * 70ms)}
+@keyframes rise{from{transform:translateY(18px) scale(.985);filter:blur(6px)}}
+.card{padding:16px}
+.card h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--muted)}
+.side{display:grid;gap:14px;position:sticky;top:16px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 12px}
+.sec h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.sec small{font-size:13px;color:var(--muted)}
 /* glass: blur lets the coloured field read through so panels share one light source */
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:18px;box-shadow:inset 0 1px 0 var(--glass-hi),0 18px 40px -24px rgba(0,0,0,.6)}
 .head{display:flex;flex-wrap:wrap;align-items:end;gap:16px 24px;margin-bottom:22px}
-.head h1{font-size:clamp(26px,3.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance;max-width:22ch}
+.head h1{font-size:clamp(26px,3.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance;max-width:28ch}
 .facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0;list-style:none;color:var(--muted);font-size:15px}
 .facts b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
@@ -43,12 +56,12 @@ main{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,12px) 4
 .panel{padding:18px}
 .panel h2{margin:0 0 14px;font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .panel h2 small{font-size:13px;font-weight:400;color:var(--muted)}
-.group{margin-top:18px}.group:first-of-type{margin-top:0}
+.group{margin-top:22px}.group:first-of-type{margin-top:0}
 .group h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--muted)}
-.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
-.m{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--glass) 70%,transparent);transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;position:relative;overflow:hidden}
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
+.m{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:8px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 var(--glass-hi),0 2px 6px -2px rgba(0,0,0,.35),0 24px 44px -26px rgba(0,0,0,.7);transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;position:relative;overflow:hidden}
 .m::before{content:"";position:absolute;inset:auto -20% -60% -20%;height:90%;background:radial-gradient(closest-side,var(--tint),transparent);opacity:var(--o);pointer-events:none;transition:opacity .6s}
-.m:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+.m:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .m[aria-pressed=true]{border-color:var(--glow-b);background:color-mix(in srgb,var(--glow-b) 14%,var(--glass))}
 .m:focus-visible{outline:2px solid var(--glow-b);outline-offset:2px}
 .m .t{display:flex;justify-content:space-between;align-items:center;gap:6px;position:relative}
@@ -60,13 +73,11 @@ main{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,12px) 4
 .m .wl{display:flex;gap:10px;white-space:nowrap;font-size:13px;color:var(--muted);position:relative;font-variant-numeric:tabular-nums}
 .m .wl svg{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
 .m.off{opacity:.55}
-.detail{position:sticky;top:16px}
-.spec{color:var(--muted);font-size:14px;margin:-8px 0 12px}
-.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.sq{position:relative;height:190px}
+.spec{color:var(--muted);font-size:14px}
+.sq{position:relative;height:170px}
 .sq>*{position:absolute;inset:0;width:100%;height:100%}
-.mem{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;margin-top:4px}
-.memwrap{position:relative;height:200px;overflow:hidden}
+.mem{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;align-items:center}
+.memwrap{position:relative;height:180px;overflow:hidden}
 .memwrap>*{position:absolute;inset:0}
 .key{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:var(--muted)}
 .key b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
@@ -74,7 +85,7 @@ main{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,12px) 4
 .scroll{overflow-x:auto}
 .scroll obc-table{min-width:640px;display:block}
 @media(max-width:420px){.mem{grid-template-columns:minmax(0,1fr)}.memwrap{max-width:220px;margin:auto;width:100%}}
-.hist{position:relative;height:170px;overflow:hidden;margin-top:8px}
+.hist{position:relative;height:150px;overflow:hidden}
 .hist obc-area-graph{position:absolute;inset:0;display:block}
 .work{margin-top:18px}
 .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
@@ -85,13 +96,14 @@ main{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,12px) 4
 .empty{padding:28px;text-align:center;color:var(--muted)}
 obc-table{--container-background-color:transparent}
 .note{font-size:13px;color:var(--muted);margin-top:20px}
-@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.detail{position:static}}
-@media(prefers-reduced-motion:reduce){.m,.m::before,.m .bar i{transition:none}}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media(prefers-reduced-motion:reduce){.m,.m::before,.m .bar i{transition:none}.rise{animation:none}}
 </style>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/bundle/openbridge-webcomponents.bundle.js"></script>
 </head>
 <body class="obc-component-size-regular">
 <div id="wait">Loading OpenBridge components…</div>
+<div class="app">
 <obc-top-bar id="bar" apptitle="Fleet" pagename="Studio rack" showdimmingbutton></obc-top-bar>
 <main>
   <div class="head">
@@ -108,25 +120,27 @@ obc-table{--container-background-color:transparent}
   </div>
 
   <div class="layout">
-    <section class="glass panel" aria-labelledby="fleet-h">
-      <h2 id="fleet-h">Machines <small>Select one to see its workloads</small></h2>
+    <section aria-labelledby="fleet-h" class="rise">
+      <div class="sec"><h2 id="fleet-h">Machines</h2><small>Select one to see its workloads</small></div>
       <div id="fleet"></div>
     </section>
 
-    <section class="glass panel detail" aria-live="polite" aria-labelledby="sel-h">
-      <h2 id="sel-h"><span id="sel-name">studio-01</span> <obc-status-indicator id="sel-state" status="running">Online</obc-status-indicator></h2>
-      <p class="spec" id="sel-spec"></p>
-      <div class="gauges">
-        <div class="sq"><obc-gauge-radial id="g-cpu" hasreadout label="CPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div>
-        <div class="sq"><obc-gauge-radial id="g-gpu" hasreadout label="GPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div>
+    <aside class="side" aria-live="polite" aria-labelledby="sel-name">
+      <div class="float card rise" style="--i:1">
+        <div class="sec" style="margin-bottom:4px"><h2 id="sel-name">studio-01</h2><obc-status-indicator id="sel-state" status="running">Online</obc-status-indicator></div>
+        <p class="spec" id="sel-spec" style="margin:0"></p>
       </div>
-      <div class="mem"><div class="memwrap"><obc-donut-chart id="mem" centerreadoutlabel="In use" centerreadoutunit="GB"></obc-donut-chart></div><ul class="key" id="key" aria-label="Unified memory"></ul></div>
-      <div class="hist"><obc-area-graph id="hist" showgrid showgridy></obc-area-graph></div>
-    </section>
+      <div class="duo">
+        <div class="float card rise" style="--i:2"><div class="sq"><obc-gauge-radial id="g-cpu" hasreadout label="CPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div></div>
+        <div class="float card rise" style="--i:3"><div class="sq"><obc-gauge-radial id="g-gpu" hasreadout label="GPU" unit="%" minvalue="0" maxvalue="100"></obc-gauge-radial></div></div>
+      </div>
+      <div class="float card rise" style="--i:4"><h3>Unified memory</h3><div class="mem"><div class="memwrap"><obc-donut-chart id="mem" centerreadoutlabel="In use" centerreadoutunit="GB"></obc-donut-chart></div><ul class="key" id="key" aria-label="Unified memory"></ul></div></div>
+      <div class="float card rise" style="--i:5"><h3>GPU load, last 48 seconds</h3><div class="hist"><obc-area-graph id="hist" showgrid showgridy></obc-area-graph></div></div>
+    </aside>
   </div>
 
-  <section class="glass panel work" aria-labelledby="work-h">
-    <h2 id="work-h"><span id="work-title">Workloads on studio-01</span> <obc-button id="show-all" variant="flat">Show whole fleet</obc-button></h2>
+  <section class="float card work rise" style="--i:6;padding:18px" aria-labelledby="work-title">
+    <div class="sec"><h2 id="work-title">Workloads on studio-01</h2><obc-button id="show-all" variant="flat">Show whole fleet</obc-button></div>
     <div class="tabs" role="tablist" aria-label="Workload type">
       <button class="tab" role="tab" id="t-ctr" aria-selected="true" aria-controls="tbl">Docker containers <span class="c" id="n-ctr"></span></button>
       <button class="tab" role="tab" id="t-vm" aria-selected="false" aria-controls="tbl">Virtual machines <span class="c" id="n-vm"></span></button>
@@ -135,6 +149,7 @@ obc-table{--container-background-color:transparent}
   </section>
   <p class="note">All machines, workloads and figures are simulated sample data.</p>
 </main>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-box" viewBox="0 0 16 16"><path d="M2 5l6-3 6 3v6l-6 3-6-3z M2 5l6 3 6-3 M8 8v6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
