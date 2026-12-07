@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" data-obc-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomy Cockpit</title>
+<meta name="claude:search" content="A self-driving car cockpit built from OpenBridge web components: a live road view with lane lines and tracked vehicles, a speed gauge, heading, battery and steering instruments, sensor health and a speed history graph, all driven by a simulation. Switch day, dusk and night palettes, pause the drive or hand control back to the driver. Resembles an autopilot or advanced driver-assistance display.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/dist/openbridge.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: quiet confidence; the car is driving, the person is watching.
+IDEA: the instrument cluster of an autonomous car, centred on what the car sees.
+PICTURE: a perspective road drawn live, lanes streaming, tracked vehicles boxed.
+COLOUR and TYPE: OpenBridge day, dusk and night palettes; Noto Sans throughout.
+LAYOUT: top bar, hero row (speed, road, heading), then a row of system tiles.
+*/
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;font-family:'Noto Sans',system-ui,sans-serif;background:var(--container-backdrop-color);color:var(--element-active-color);overflow-x:clip}
+#wait{padding:24px}
+main{max-width:1240px;margin:0 auto;padding:clamp(14px,2.5vw,28px) max(3vw,12px) 32px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:16px}
+.head h1{font-size:clamp(24px,3.2vw,40px);line-height:1.05;margin:0;font-weight:700;flex:1 1 320px;text-wrap:balance}
+.head p{margin:4px 0 0;font-size:15px;color:var(--element-neutral-color)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{background:var(--container-background-color);border:1px solid var(--border-divider-color);border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:14px;font-weight:600;color:var(--element-neutral-color)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:14px}
+.inst{aspect-ratio:1;position:relative;width:100%}
+.inst>*{position:absolute;inset:0;width:100%;height:100%}
+.road{padding:0;overflow:hidden;position:relative;min-height:340px}
+.road svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.road .lbl{position:absolute;left:14px;top:12px;display:flex;gap:8px;flex-wrap:wrap;z-index:1}
+.road .mode{position:absolute;left:12px;bottom:12px;right:12px;z-index:1;display:flex;justify-content:space-between;align-items:end;gap:8px;flex-wrap:wrap;pointer-events:none}
+.road .mode>*{background:var(--container-background-color);border:1px solid var(--border-divider-color);border-radius:8px;padding:8px 12px}
+.big{font-size:clamp(28px,4vw,44px);font-weight:700;line-height:1}
+.small{font-size:13px;color:var(--element-neutral-color)}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin-top:14px}
+.sensors{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sensors li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.gv{height:200px;display:flex;gap:16px;align-items:stretch;overflow:hidden}
+.gv obc-gauge-vertical{height:200px;width:64px;flex:none}
+.gv obc-battery-icon{width:40px;height:40px}
+.gv .side{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.graph{height:200px;position:relative;overflow:hidden}
+.graph obc-area-graph{position:absolute;inset:0;display:block}
+.note{font-size:13px;color:var(--element-neutral-color);margin-top:18px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.road{grid-column:1/-1;order:-1}}
+@media(max-width:520px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.lane{animation:none!important}}
+.lane{stroke-dasharray:28 34;animation:flow 0.9s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-62}}
+</style>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/bundle/openbridge-webcomponents.bundle.js"></script>
+</head>
+<body class="obc-component-size-regular">
+<div id="wait">Loading OpenBridge components…</div>
+<obc-top-bar id="bar" apptitle="Autonomy" pagename="Drive" showdimmingbutton></obc-top-bar>
+<main>
+  <div class="head">
+    <div style="flex:1 1 320px">
+      <h1 id="title">Self-driving on I-280 north</h1>
+      <p id="sub">Following lane 2 at the set speed. Next exit in 3.2 km.</p>
+    </div>
+    <div class="ctl" role="group" aria-label="Palette">
+      <obc-button data-p="day">Day</obc-button>
+      <obc-button data-p="dusk">Dusk</obc-button>
+      <obc-button data-p="night">Night</obc-button>
+    </div>
+    <obc-toggle-switch id="auto" label="Autopilot engaged" checked></obc-toggle-switch>
+  </div>
+
+  <div class="hero">
+    <section class="card"><h2>Speed</h2><div class="inst"><obc-speed-gauge id="speed" hasreadout label="km/h" unit=""></obc-speed-gauge></div>
+      <label class="small">Set speed <obc-slider id="set" min="40" max="130" value="105" step="5" decrementlabel="Slower" incrementlabel="Faster"></obc-slider></label>
+    </section>
+    <section class="card road" aria-label="Road view">
+      <div class="lbl"><obc-tag id="tag-mode" label="Autopilot" color="green"></obc-tag><obc-tag id="tag-lead" label="Lead car 42 m" color="blue"></obc-tag></div>
+      <svg id="scene" viewBox="0 0 600 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--container-backdrop-color)"/><stop offset="1" stop-color="var(--container-background-color)"/></linearGradient>
+          <linearGradient id="asph" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--container-section-color,var(--container-background-color))"/><stop offset="1" stop-color="var(--container-backdrop-color)"/></linearGradient>
+          <linearGradient id="path" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--instrument-enhanced-secondary-color,#3a8fd6)" stop-opacity="0"/><stop offset="1" stop-color="var(--instrument-enhanced-secondary-color,#3a8fd6)" stop-opacity=".55"/></linearGradient>
+        </defs>
+        <rect width="600" height="400" fill="url(#sky)"/>
+        <g id="hills" fill="var(--element-disabled-color)" opacity=".35"><path d="M0 150 Q80 110 160 140 T330 130 T480 120 T600 140 V160 H0Z"/></g>
+        <path d="M285 150 L315 150 L600 400 L0 400 Z" fill="url(#asph)"/>
+        <path id="corr" d="M292 150 L308 150 L420 400 L180 400 Z" fill="url(#path)"/>
+        <g stroke="var(--element-neutral-color)" stroke-width="3" fill="none" stroke-linecap="round">
+          <path d="M285 150 L0 400"/><path d="M315 150 L600 400"/>
+        </g>
+        <g stroke="var(--element-active-color)" stroke-width="3" fill="none" opacity=".8">
+          <path class="lane" d="M295 150 L180 400"/><path class="lane" d="M305 150 L420 400"/>
+        </g>
+        <g id="cars"></g>
+        <g transform="translate(300 372)">
+          <ellipse rx="70" ry="10" cy="20" fill="#000" opacity=".25"/>
+          <path d="M-58 18 Q-60 -18 -40 -30 L40 -30 Q60 -18 58 18 Z" fill="var(--element-active-color)"/>
+          <path d="M-36 -26 L36 -26 L46 -6 L-46 -6Z" fill="var(--container-backdrop-color)" opacity=".7"/>
+        </g>
+      </svg>
+      <div class="mode"><div><div class="big" id="eta">18 min</div><div class="small">to destination, 24.6 km</div></div><obc-status-indicator id="drv" status="running">Hands-free</obc-status-indicator></div>
+    </section>
+    <section class="card"><h2>Heading</h2><div class="inst"><obc-heading id="hdg"></obc-heading></div>
+      <obc-readout-list>
+        <obc-readout-list-item id="r-steer" label="Steering" unit="°"></obc-readout-list-item>
+        <obc-readout-list-item id="r-gap" label="Following gap" unit="s"></obc-readout-list-item>
+      </obc-readout-list>
+    </section>
+  </div>
+
+  <div class="row">
+    <section class="card"><h2>Battery</h2>
+      <div class="gv"><obc-gauge-vertical id="batt" minvalue="0" maxvalue="100"></obc-gauge-vertical>
+        <div class="side"><div class="big" id="soc">78%</div><div class="small" id="range">Range 412 km</div><obc-battery-icon id="bicon" level="78" horizontal></obc-battery-icon></div>
+      </div>
+    </section>
+    <section class="card"><h2>Speed, last 60 seconds</h2><div class="graph"><obc-area-graph id="hist" showgrid showgridy showtickmarks></obc-area-graph></div></section>
+    <section class="card"><h2>Perception</h2>
+      <ul class="sensors" id="sensors"></ul>
+    </section>
+    <section class="card"><h2>Drive power</h2><div class="inst" style="max-height:220px;aspect-ratio:auto;height:220px"><obc-gauge-radial id="power" hasreadout label="Power" unit="kW" minvalue="-60" maxvalue="200"></obc-gauge-radial></div></section>
+  </div>
+  <p class="note">All values are simulated sample data. Components from the OpenBridge web components package, version 2.1.1.</p>
+</main>
+<script type="module">
+{
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const pals = ['day', 'dusk', 'night'];
+  const setPal = p => { root.dataset.obcTheme = p; for (const b of document.querySelectorAll('[data-p]')) b.variant = b.dataset.p === p ? 'raised' : 'normal'; };
+  setPal(root.dataset.theme === 'light' ? 'day' : 'night');
+  for (const b of document.querySelectorAll('[data-p]')) b.addEventListener('click', () => setPal(b.dataset.p));
+  $('bar').addEventListener('dimming-button-clicked', () => setPal(pals[(pals.indexOf(root.dataset.obcTheme) + 1) % 3]));
+
+  const s = { v: 98, set: 105, hdg: 352, steer: 0, soc: 78.4, t: 0, eta: 18 * 60, dist: 24.6, hist: [] };
+  const cars = [{ lane: 0, d: 42 }, { lane: -1, d: 75 }, { lane: 1, d: 28 }, { lane: 1, d: 120 }];
+  const sensors = [['Front camera', 'active'], ['Long-range radar', 'active'], ['Lidar', 'active'], ['Side cameras', 'active'], ['GNSS and map', 'active'], ['Driver monitor', 'active']];
+  for (const ev of ['value', 'change']) $('set').addEventListener(ev, e => { s.set = Number(e.target.value); });
+  $('auto').addEventListener('change', e => { s.auto = e.target.checked; });
+  s.auto = true;
+
+  // Perspective: k shrinks with distance, so cars converge on the horizon at y=150.
+  const drawCars = () => {
+    $('cars').innerHTML = cars.filter(c => c.d > 6 && c.d < 160).sort((a, b) => b.d - a.d).map(c => {
+      const k = 1 / (1 + c.d / 18), y = 150 + 250 * k, x = 300 + c.lane * 240 * k, w = 110 * k, h = 70 * k;
+      const lead = c.lane === 0;
+      const col = lead ? 'var(--instrument-enhanced-secondary-color,#3a8fd6)' : 'var(--element-neutral-color)';
+      return `<g><ellipse cx="${x}" cy="${y}" rx="${w * .6}" ry="${h * .12}" fill="#000" opacity=".25"/>
+        <rect x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}" rx="${8 * k}" fill="var(--element-disabled-color)"/>
+        <rect x="${x - w / 2 - 6 * k}" y="${y - h - 6 * k}" width="${w + 12 * k}" height="${h + 12 * k}" fill="none" stroke="${col}" stroke-width="${lead ? 2.5 : 1.5}" rx="${4 * k}"/>
+        ${k > .25 ? `<text x="${x}" y="${y - h - 12 * k}" font-size="${Math.max(10, 26 * k)}" text-anchor="middle" fill="${col}" font-family="Noto Sans">${Math.round(c.d)} m</text>` : ''}</g>`;
+    }).join('');
+  };
+  const renderSensors = () => {
+    $('sensors').innerHTML = sensors.map(([n, st]) => `<li><span>${n}</span><obc-status-indicator status="${st}">${st === 'active' ? 'OK' : st === 'caution' ? 'Degraded' : 'Off'}</obc-status-indicator></li>`).join('');
+  };
+
+  const render = () => {
+    Object.assign($('speed'), { speed: s.v, maxSpeed: 160, minSpeed: 0, setpoint: s.set });
+    Object.assign($('hdg'), { heading: s.hdg, courseOverGround: s.hdg });
+    $('r-steer').value = Math.round(s.steer * 10) / 10;
+    const lead = cars.find(c => c.lane === 0);
+    $('r-gap').value = Math.round(lead.d / Math.max(s.v / 3.6, 1) * 10) / 10;
+    $('tag-lead').label = 'Lead car ' + Math.round(lead.d) + ' m';
+    Object.assign($('batt'), { value: s.soc, minValue: 0, maxValue: 100 });
+    $('soc').textContent = Math.round(s.soc) + '%';
+    $('range').textContent = 'Range ' + Math.round(s.soc * 5.25) + ' km';
+    $('bicon').level = s.soc;
+    const kw = (s.v / 3.6) ** 2 * 0.06 + (s.set - s.v) * 2;
+    $('power').value = Math.round(kw);
+    $('eta').textContent = Math.max(1, Math.round(s.eta / 60)) + ' min';
+    $('hist').data = s.hist.map((v, i) => ({ label: (i % 10 === 0 ? String(i - 60) + 's' : ''), value: Math.round(v) }));
+    $('tag-mode').label = s.auto ? 'Autopilot' : 'Manual';
+    $('tag-mode').color = s.auto ? 'green' : 'orange';
+    $('drv').status = s.auto ? 'running' : 'caution';
+    $('drv').textContent = s.auto ? 'Hands-free' : 'Driver in control';
+    $('title').textContent = s.auto ? 'Self-driving on I-280 north' : 'Manual driving, take the wheel';
+    $('sub').textContent = s.auto ? `Following lane 2 at ${s.set} km/h. Next exit in ${s.dist.toFixed(1)} km.` : 'Autopilot is off. Lane keeping and braking assist stay on.';
+    drawCars();
+  };
+
+  const tick = () => {
+    s.t += 1;
+    const lead = cars.find(c => c.lane === 0);
+    const target = s.auto ? (lead.d < 35 ? Math.min(s.set, s.v - 1) : s.set) : s.v + Math.sin(s.t / 6) * 1.5;
+    s.v += Math.max(-1.2, Math.min(0.8, target - s.v));
+    s.steer = Math.sin(s.t / 9) * 2.4;
+    s.hdg = (s.hdg + s.steer * 0.05 + 360) % 360;
+    for (const c of cars) {
+      const speed = c.lane === 0 ? 100 : c.lane < 0 ? 118 : 88;
+      c.d += (speed - s.v) / 3.6 * 0.5;
+      if (c.d < 5) c.d = 150; if (c.d > 160) c.d = 8;
+    }
+    s.soc = Math.max(5, s.soc - 0.004 * s.v / 100);
+    s.eta = Math.max(60, s.eta - 0.5); s.dist = Math.max(0.1, s.dist - s.v / 7200);
+    s.hist.push(s.v); if (s.hist.length > 60) s.hist.shift();
+    if (s.t % 20 === 0) { sensors[3][1] = sensors[3][1] === 'active' ? 'caution' : 'active'; renderSensors(); }
+    render();
+  };
+
+  customElements.whenDefined('obc-speed-gauge').then(() => {
+    $('wait').remove();
+    for (let i = 0; i < 60; i++) s.hist.push(96 + Math.sin(i / 6) * 4);
+    const g = $('hist'), box = g.parentElement;
+    const fit = () => Object.assign(g, { width: box.clientWidth, height: box.clientHeight });
+    const graphRo = new ResizeObserver(fit); graphRo.observe(box); fit();
+    renderSensors(); render();
+    setInterval(tick, 500);
+  });
+}
+</script>
+</body>
+</html>

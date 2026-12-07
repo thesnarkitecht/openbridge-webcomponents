@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en" data-obc-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compute Cluster</title>
+<meta name="claude:search" content="A live operations dashboard for a small AI inference cluster of eight Mac Studio machines, built from OpenBridge web components: per-node GPU load rings, cluster throughput graph, memory split by model, power draw and temperature gauges, and a node table with status tags. Values are simulated; switch day, dusk and night palettes. Resembles a GPU cluster monitor or Grafana-style ops board.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/dist/openbridge.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: an operator's wall screen, calm until something needs attention.
+IDEA: the cluster drawn as a physical rack, each machine lit by its own load.
+PICTURE: a rack of eight Mac Studio units whose fronts glow with GPU load, beside the throughput graph.
+COLOUR and TYPE: OpenBridge palettes; Noto Sans; load colour from the palette's enhanced tokens.
+LAYOUT: finding as title, rack + throughput hero, gauges row, node table.
+*/
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;font-family:'Noto Sans',system-ui,sans-serif;background:var(--container-backdrop-color);color:var(--element-active-color);overflow-x:clip}
+#wait{padding:24px}
+main{max-width:1240px;margin:0 auto;padding:clamp(14px,2.5vw,28px) max(3vw,12px) 32px}
+.head{display:flex;flex-wrap:wrap;align-items:end;gap:12px 20px;margin-bottom:16px}
+.head h1{font-size:clamp(24px,3.2vw,40px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+.head p{margin:6px 0 0;font-size:15px;color:var(--element-neutral-color)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.card{background:var(--container-background-color);border:1px solid var(--border-divider-color);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:14px;font-weight:600;color:var(--element-neutral-color)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}
+.kpi .v{font-size:clamp(26px,3.4vw,38px);font-weight:700;line-height:1;white-space:nowrap}
+.kpi .u{font-size:14px;font-weight:400;color:var(--element-neutral-color);margin-left:4px}
+.kpi .d{font-size:13px;color:var(--element-neutral-color)}
+.rack{display:grid;gap:8px}
+.unit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:var(--container-section-color,var(--container-backdrop-color));border:1px solid var(--border-divider-color)}
+.unit svg{width:64px;height:30px;display:block}
+.unit .nm{font-size:14px;font-weight:600}
+.unit .sub{font-size:13px;color:var(--element-neutral-color)}
+.unit .pct{font-size:18px;font-weight:700;text-align:right;min-width:4ch;font-variant-numeric:tabular-nums}
+.graph{position:relative;flex:1;min-height:300px;overflow:hidden}
+.graph obc-area-graph{position:absolute;inset:0;display:block}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.sq{position:relative;height:230px;overflow:hidden}
+.sq>*{position:absolute;inset:0;width:100%;height:100%}
+.tbl{margin-top:14px}
+.note{font-size:13px;color:var(--element-neutral-color);margin-top:18px}
+@media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr)}.row,.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.glow{transition:none!important}}
+.glow{transition:opacity .6s}
+</style>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@oicl/openbridge-webcomponents@2.1.1/bundle/openbridge-webcomponents.bundle.js"></script>
+</head>
+<body class="obc-component-size-regular">
+<div id="wait">Loading OpenBridge components…</div>
+<obc-top-bar id="bar" apptitle="Inference Ops" pagename="Cluster A" showdimmingbutton></obc-top-bar>
+<main>
+  <div class="head">
+    <div>
+      <h1 id="title">Cluster serving 1,840 tokens/s, all 8 nodes healthy</h1>
+      <p id="sub">8 × Mac Studio, M3 Ultra, 512 GB unified memory each. Pooled with tensor parallel over Thunderbolt 5.</p>
+    </div>
+    <div class="ctl" role="group" aria-label="Palette">
+      <obc-button data-p="day">Day</obc-button>
+      <obc-button data-p="dusk">Dusk</obc-button>
+      <obc-button data-p="night">Night</obc-button>
+      <obc-toggle-switch id="live" label="Live" checked></obc-toggle-switch>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <section class="card kpi"><h2>Throughput</h2><div class="v" id="k-tps">1,840<span class="u">tok/s</span></div><div class="d" id="k-tps-d">+6% vs last hour</div></section>
+    <section class="card kpi"><h2>Requests in flight</h2><div class="v" id="k-req">37</div><div class="d" id="k-q">Queue 4, p95 wait 0.8 s</div></section>
+    <section class="card kpi"><h2>Time to first token</h2><div class="v" id="k-ttft">412<span class="u">ms</span></div><div class="d">p50 across models</div></section>
+    <section class="card kpi"><h2>Cluster power</h2><div class="v" id="k-pw">1.92<span class="u">kW</span></div><div class="d" id="k-eff">0.96 tok/s per W</div></section>
+  </div>
+
+  <div class="hero">
+    <section class="card"><h2>Rack, GPU load per node</h2><div class="rack" id="rack"></div></section>
+    <section class="card"><h2>Tokens per second, last 5 minutes</h2><div class="graph"><obc-area-graph id="tps" showgrid showgridy showtickmarks></obc-area-graph></div></section>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <section class="card"><h2>Unified memory by model</h2><div class="sq"><obc-donut-chart id="mem" centerreadoutlabel="Used" centerreadoutunit="TB"></obc-donut-chart></div></section>
+    <section class="card"><h2>GPU load, rings per node</h2><div class="sq"><obc-radial-bar-chart id="rings" max="100"></obc-radial-bar-chart></div></section>
+    <section class="card"><h2>Hottest die</h2><div class="sq"><obc-gauge-radial id="temp" hasreadout label="Temp" unit="°C" minvalue="20" maxvalue="110"></obc-gauge-radial></div></section>
+    <section class="card"><h2>Interconnect</h2><div class="sq"><obc-gauge-radial id="link" hasreadout label="TB5" unit="Gb/s" minvalue="0" maxvalue="120"></obc-gauge-radial></div></section>
+  </div>
+
+  <section class="card tbl"><h2>Nodes</h2><obc-table id="nodes" aria-label="Cluster nodes" rowdivider></obc-table></section>
+  <p class="note">All values are simulated sample data, not measurements. Components from the OpenBridge web components package, version 2.1.1.</p>
+</main>
+<script type="module">
+{
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const pals = ['day', 'dusk', 'night'];
+  const setPal = p => { root.dataset.obcTheme = p; for (const b of document.querySelectorAll('[data-p]')) b.variant = b.dataset.p === p ? 'raised' : 'normal'; };
+  setPal(root.dataset.theme === 'light' ? 'day' : 'night');
+  for (const b of document.querySelectorAll('[data-p]')) b.addEventListener('click', () => setPal(b.dataset.p));
+  $('bar').addEventListener('dimming-button-clicked', () => setPal(pals[(pals.indexOf(root.dataset.obcTheme) + 1) % 3]));
+
+  const models = [
+    { name: 'Llama 3.1 405B', mem: 1.62, nodes: [0, 1, 2, 3] },
+    { name: 'Qwen 2.5 72B', mem: 0.42, nodes: [4, 5] },
+    { name: 'DeepSeek R1 distill 70B', mem: 0.38, nodes: [6] },
+    { name: 'Embeddings and rerank', mem: 0.06, nodes: [7] },
+  ];
+  const nodes = Array.from({ length: 8 }, (_, i) => ({
+    id: 'studio-' + String(i + 1).padStart(2, '0'),
+    model: models.find(m => m.nodes.includes(i)).name,
+    load: 70 + Math.random() * 20, temp: 62 + Math.random() * 10, power: 220 + Math.random() * 40, state: 'ok',
+  }));
+  const hist = Array.from({ length: 60 }, (_, i) => 1750 + Math.sin(i / 7) * 90 + Math.random() * 40);
+  let t = 0;
+
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const statusTag = st => ({ type: 'tag', label: st === 'ok' ? 'Serving' : st === 'warm' ? 'Throttling' : 'Draining', color: st === 'ok' ? 'green' : st === 'warm' ? 'yellow' : 'orange' });
+
+  const unitSvg = load => `<svg viewBox="0 0 64 30" aria-hidden="true">
+    <rect x="1" y="1" width="62" height="28" rx="7" fill="var(--container-background-color)" stroke="var(--border-outline-color)"/>
+    ${[0, 1].map(k => `<rect x="${8 + k * 7}" y="13" width="4" height="4" rx="2" fill="var(--element-neutral-color)" opacity=".6"/>`).join('')}
+    <rect class="glow" x="28" y="12" width="28" height="6" rx="3" fill="var(--instrument-enhanced-secondary-color)" opacity="${(0.25 + load / 130).toFixed(2)}"/>
+  </svg>`;
+
+  const renderRack = () => {
+    $('rack').innerHTML = nodes.map(n => `<div class="unit">${unitSvg(n.load)}
+      <div><div class="nm">${n.id}</div><div class="sub">${n.model} · ${Math.round(n.temp)} °C · ${Math.round(n.power)} W</div></div>
+      <div class="pct">${Math.round(n.load)}%</div></div>`).join('');
+  };
+
+  const columns = [
+    { key: 'node', label: 'Node' }, { key: 'model', label: 'Model' }, { key: 'status', label: 'Status' },
+    { key: 'load', label: 'GPU load' }, { key: 'temp', label: 'Temp' }, { key: 'power', label: 'Power' },
+  ];
+
+  const render = () => {
+    const tps = hist[hist.length - 1];
+    const watts = nodes.reduce((a, n) => a + n.power, 0);
+    const hot = nodes.reduce((a, n) => (n.temp > a.temp ? n : a));
+    const unhealthy = nodes.filter(n => n.state !== 'ok').length;
+    $('k-tps').firstChild.textContent = fmt(tps);
+    $('k-tps-d').textContent = (tps >= 1740 ? '+' : '') + Math.round((tps / 1740 - 1) * 100) + '% vs last hour';
+    const inflight = Math.round(30 + Math.sin(t / 5) * 8 + Math.random() * 3);
+    $('k-req').textContent = inflight;
+    $('k-q').textContent = `Queue ${Math.max(0, inflight - 33)}, p95 wait ${(0.5 + Math.max(0, inflight - 33) * 0.12).toFixed(1)} s`;
+    $('k-ttft').firstChild.textContent = Math.round(380 + Math.sin(t / 4) * 40);
+    $('k-pw').firstChild.textContent = (watts / 1000).toFixed(2);
+    $('k-eff').textContent = (tps / watts).toFixed(2) + ' tok/s per W';
+    $('title').textContent = `Cluster serving ${fmt(tps)} tokens/s, ` + (unhealthy ? `${unhealthy} node${unhealthy > 1 ? 's' : ''} throttling` : 'all 8 nodes healthy');
+
+    $('tps').data = hist.map((v, i) => ({ label: i % 12 === 0 ? `-${5 - i / 12}m` : '', value: Math.round(v) }));
+    Object.assign($('mem'), { fixedHeight: 220, max: 4.096, data: models.map(m => ({ label: m.name, value: m.mem })) });
+    Object.assign($('rings'), { fixedHeight: 220, max: 100, data: nodes.map(n => Math.round(n.load)) });
+    Object.assign($('temp'), { value: Math.round(hot.temp), minValue: 20, maxValue: 110, priority: hot.temp > 90 ? 'enhanced' : 'regular' });
+    Object.assign($('link'), { value: Math.round(78 + Math.sin(t / 3) * 14), minValue: 0, maxValue: 120 });
+    $('nodes').columns = columns;
+    $('nodes').data = nodes.map(n => ({
+      id: n.id,
+      node: { type: 'regular', text: n.id },
+      model: { type: 'regular', text: n.model },
+      status: statusTag(n.state),
+      load: { type: 'horizontal-bar', minValue: 0, maxValue: 100, value: Math.round(n.load) },
+      temp: { type: 'regular', text: Math.round(n.temp) + ' °C' },
+      power: { type: 'regular', text: Math.round(n.power) + ' W' },
+    }));
+    renderRack();
+  };
+
+  const tick = () => {
+    if (!$('live').checked) return;
+    t += 1;
+    for (const [i, n] of nodes.entries()) {
+      n.load = Math.max(5, Math.min(100, n.load + (Math.random() - 0.5) * 8 + (78 - n.load) * 0.1));
+      // Node 6 runs hot for a while so the throttling state shows up.
+      const heat = i === 5 && t % 60 > 30 ? 30 : 0;
+      n.temp += ((58 + n.load * 0.18 + heat) - n.temp) * 0.2;
+      n.power = 120 + n.load * 1.6 + Math.random() * 10;
+      n.state = n.temp > 88 ? 'warm' : 'ok';
+    }
+    const avg = nodes.reduce((a, n) => a + (n.state === 'ok' ? n.load : n.load * 0.6), 0) / 8;
+    hist.push(avg * 23.5 + Math.random() * 40); if (hist.length > 60) hist.shift();
+    render();
+  };
+
+  customElements.whenDefined('obc-area-graph').then(() => {
+    $('wait').remove();
+    const g = $('tps'), box = g.parentElement;
+    const fit = () => Object.assign(g, { width: box.clientWidth, height: box.clientHeight });
+    const graphRo = new ResizeObserver(fit); graphRo.observe(box); fit();
+    render();
+    setInterval(tick, 1000);
+  });
+}
+</script>
+</body>
+</html>
